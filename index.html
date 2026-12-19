@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InstaSave — Video Downloader</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="page">
+    <nav class="nav"><div class="brand"><span class="brand-icon">▶</span> InstaSave</div><span class="tag">PUBLIC CONTENT</span></nav>
+    <section class="hero">
+      <div class="eyebrow">SIMPLE · QUICK · EASY</div>
+      <h1>Save videos you<br><span>have permission to use.</span></h1>
+      <p class="intro">Paste a public Instagram Reel or post link below to try downloading its video.</p>
+      <form id="downloadForm" class="download-card">
+        <label for="url">Instagram video link</label>
+        <div class="input-wrap"><span>↗</span><input id="url" name="url" type="url" placeholder="https://www.instagram.com/reel/..." required></div>
+        <button id="submitBtn" type="submit">Download video <span>→</span></button>
+        <p class="hint">Public posts only. No Instagram login or private-content access.</p>
+      </form>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </section>
+    <section class="steps">
+      <h2>How it works</h2>
+      <div class="step-grid">
+        <article><div class="number">01</div><h3>Copy the link</h3><p>Copy the URL of a public Reel or video post.</p></article>
+        <article><div class="number">02</div><h3>Paste it here</h3><p>Enter the link in the box above.</p></article>
+        <article><div class="number">03</div><h3>Save the video</h3><p>If the post is publicly accessible and supported, your browser downloads it.</p></article>
+      </div>
+    </section>
+    <footer>Use responsibly. Only download content you own or have permission to save. Instagram availability and platform rules may change.</footer>
+  </main>
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
