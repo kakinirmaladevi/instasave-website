@@ -1,39 +1,49 @@
 
-from flask import Flask, render_template, request, send_file, jsonify
+from flask import Flask, render_template, request, send_file, jsonify, after_this_request
 from urllib.parse import urlparse
 import os
 import re
 import uuid
 import subprocess
-import shutil
+import sys
+import importlib.util
 
 app = Flask(__name__)
 
-DOWNLOAD_DIR = os.path.join(os.path.dirname(__file__), "downloads")
+# Download folder
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DOWNLOAD_DIR = os.path.join(BASE_DIR, "downloads")
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 
+# Allowed Instagram domains
 ALLOWED_HOSTS = {"instagram.com", "www.instagram.com"}
 
 
+# Validate Instagram URL
 def valid_instagram_url(url):
     try:
         parsed = urlparse(url.strip())
-        host = (parsed.hostname or "").lower()
 
         return (
             parsed.scheme in {"http", "https"}
-            and host in ALLOWED_HOSTS
+            and parsed.hostname in ALLOWED_HOSTS
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port in {None, 80, 443}
             and bool(re.match(r"^/(reel|p|tv)/", parsed.path))
         )
-    except Exception:
+
+    except (ValueError, AttributeError):
         return False
 
 
+# Home page
 @app.route("/")
 def home():
     return render_template("index.html")
 
 
+# Download Instagram video
 @app.route("/download", methods=["POST"])
 def download():
 
@@ -41,12 +51,12 @@ def download():
 
     if not valid_instagram_url(url):
         return jsonify(
-            error="Please enter a valid public Instagram Reel or post URL."
+            error="Please enter a valid Instagram Reel or post URL."
         ), 400
 
-    if not shutil.which("yt-dlp"):
+    if importlib.util.find_spec("yt_dlp") is None:
         return jsonify(
-            error="yt-dlp is not installed."
+            error="yt-dlp is not installed. Run pip install -r requirements.txt"
         ), 500
 
     job = uuid.uuid4().hex
@@ -56,12 +66,16 @@ def download():
     )
 
     command = [
-        "yt-dlp",
+        sys.executable,
+        "-m",
+        "yt_dlp",
         "--no-playlist",
         "--no-warnings",
         "--restrict-filenames",
-        "-f", "best[ext=mp4]/best",
-        "-o", output_template,
+        "-f",
+        "best[ext=mp4]/best",
+        "-o",
+        output_template,
         url
     ]
 
@@ -75,21 +89,34 @@ def download():
 
     except subprocess.TimeoutExpired:
         return jsonify(
-            error="The download took too long. Please try again later."
+            error="Download timed out. Please try again."
         ), 504
 
     matches = [
-        os.path.join(DOWNLOAD_DIR, f)
-        for f in os.listdir(DOWNLOAD_DIR)
-        if f.startswith(job + ".")
+        os.path.join(DOWNLOAD_DIR, filename)
+        for filename in os.listdir(DOWNLOAD_DIR)
+        if filename.startswith(job + ".")
     ]
 
     if result.returncode != 0 or not matches:
         return jsonify(
-            error="Could not download this post. It may be private, unavailable, age-restricted, or unsupported. Private content and access controls are not bypassed."
+            error=(
+                "Unable to download this post. "
+                "It may be private, unavailable, age-restricted, "
+                "or unsupported. Access controls are not bypassed."
+            )
         ), 422
 
     path = matches[0]
+
+    @after_this_request
+    def cleanup(response):
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            app.logger.warning("Could not remove temporary download file.")
+        return response
 
     return send_file(
         path,
@@ -98,9 +125,10 @@ def download():
     )
 
 
+# Render deployment configuration
 if __name__ == "__main__":
     app.run(
-        debug=False,
-        host="127.0.0.1",
-        port=5000
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=False
     )
